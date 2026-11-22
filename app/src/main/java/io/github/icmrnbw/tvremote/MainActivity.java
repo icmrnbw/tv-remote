@@ -71,6 +71,11 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
     private volatile boolean dialOnly;
     private volatile DlnaClient dlna;
     private TextView status;
+    // One line that always shows both links, so it's clear which one a button will use.
+    private TextView links;
+    private volatile String wifiLink = "not connected";
+    private volatile String btLink = "not set up";
+    private boolean started;
     private LinearLayout numberPad;
 
     private static final int REQUEST_BLUETOOTH = 1;
@@ -96,6 +101,7 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
     @Override
     protected void onStart() {
         super.onStart();
+        started = true;
         String host = prefs.getString("host", null);
         boolean useBluetooth = prefs.getBoolean("useBluetooth", false);
         if (host == null && !useBluetooth) {
@@ -104,12 +110,32 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
         }
         // On Bluetooth TVs the Wi‑Fi link still opens YouTube / Netflix.
         if (host != null) connect(host);
-        if (useBluetooth) startBluetooth(prefs.getString("btAddress", null), false);
+        if (useBluetooth) {
+            setBtLink("connecting…");
+            startBluetooth(prefs.getString("btAddress", null), false);
+            ui.postDelayed(bluetoothRetry, BLUETOOTH_RETRY_MS);
+        }
     }
+
+    private static final long BLUETOOTH_RETRY_MS = 15_000;
+
+    /** Keeps Bluetooth connected while the app is open: reconnects quietly if the link drops. */
+    private final Runnable bluetoothRetry = new Runnable() {
+        @Override
+        public void run() {
+            if (!started) return;
+            String address = prefs.getString("btAddress", null);
+            BluetoothRemote b = bluetooth;
+            if (b != null && address != null && !b.isConnected()) b.connect(address, true);
+            ui.postDelayed(this, BLUETOOTH_RETRY_MS);
+        }
+    };
 
     @Override
     protected void onStop() {
         super.onStop();
+        started = false;
+        ui.removeCallbacks(bluetoothRetry);
         stopDiscovery();
         net.execute(this::closeClients);
         if (bluetooth != null) {
@@ -162,6 +188,7 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
             } catch (IOException e) {
                 // Not an Android TV; maybe a Vestel-made Smart TV.
                 if (connectVestel(host)) return;
+                setWifiLink("can't reach the TV");
                 setStatus("Can't reach the TV at " + host + ". Check that it's on and on the same Wi‑Fi. Tap “TV” to pick another.");
             }
         });
@@ -177,6 +204,8 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
                     + "). Check that Virtual Remote is turned on in the TV's settings."));
             setStatus("Connected to the Smart TV at " + host
                     + ". If buttons do nothing, turn on “Virtual Remote” in the TV's settings.");
+            setWifiLink("connected");
+            offerBluetooth();
             return true;
         }
         dialOnly = true;
@@ -194,6 +223,8 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
         if (dlna != null) dlna.setKnownVolume(prefs.getInt("volume", -1));
         setStatus("Connected to the Smart TV at " + host + ". This TV lets the app change "
                 + (dlna != null ? "the volume, " : "") + "open YouTube and Netflix, and close them with Home or Back.");
+        setWifiLink("connected (volume, YouTube, Netflix)");
+        offerBluetooth();
         return true;
     }
 
@@ -381,8 +412,9 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
             return;
         }
         if (vestel != null) {
-            setStatus("This TV doesn't take typing over Wi‑Fi. If it has Bluetooth, tap “TV” → "
-                    + "“Connect by Bluetooth instead”, and typing will work.");
+            setStatus(prefs.getBoolean("useBluetooth", false)
+                    ? "Typing needs Bluetooth, which isn't connected right now. Reconnecting…"
+                    : "This TV doesn't take typing over Wi‑Fi. Tap “TV” → “Add Bluetooth” to make typing work.");
             return;
         }
         RemoteClient r = remote;
@@ -485,6 +517,7 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
     public void onReady(String tvName) {
         prefs.edit().putString("tvName", tvName).apply();
         setStatus("Connected to " + (tvName.isEmpty() ? "your TV" : tvName));
+        setWifiLink("connected");
     }
 
     @Override
@@ -500,11 +533,48 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
     @Override
     public void onDisconnected(String reason) {
         setStatus("Disconnected: " + reason + ". Tap “TV” to reconnect.");
+        setWifiLink("disconnected");
         remote = null;
     }
 
     private void setStatus(String text) {
         ui.post(() -> status.setText(text));
+    }
+
+    private void setWifiLink(String state) {
+        wifiLink = state;
+        ui.post(this::showLinks);
+    }
+
+    private void setBtLink(String state) {
+        btLink = state;
+        ui.post(this::showLinks);
+    }
+
+    private void showLinks() {
+        links.setText("Wi‑Fi: " + wifiLink + "\nBluetooth: " + btLink);
+    }
+
+    /**
+     * Wi‑Fi on this TV covers only part of the remote. Offers, once, to add Bluetooth as well,
+     * so both stay connected and each button goes over whichever link can do it.
+     */
+    private void offerBluetooth() {
+        if (prefs.getBoolean("useBluetooth", false) || prefs.getBoolean("bluetoothDeclined", false)) return;
+        if (Build.VERSION.SDK_INT < 28) return;
+        ui.post(() -> {
+            if (isFinishing() || !started) return;
+            new AlertDialog.Builder(this)
+                    .setTitle("Add Bluetooth too?")
+                    .setMessage("Over Wi‑Fi this TV only takes volume and YouTube/Netflix. If the TV also "
+                            + "connects to this phone by Bluetooth, every button and voice typing work.\n\n"
+                            + "You set it up once. After that the app connects both by itself "
+                            + "and picks the right one for each button.")
+                    .setPositiveButton("Set up Bluetooth", (d, w) -> startBluetooth(null, true))
+                    .setNegativeButton("Not now", (d, w) ->
+                            prefs.edit().putBoolean("bluetoothDeclined", true).apply())
+                    .show();
+        });
     }
 
     // --- Finding TVs on the network ---
@@ -539,7 +609,7 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
         empty.setPadding(dp(24), dp(16), dp(24), dp(16));
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        Button useBluetooth = pill("Connect by Bluetooth instead", BUTTON);
+        Button useBluetooth = pill("Add Bluetooth (all buttons + typing)", BUTTON);
         useBluetooth.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         LinearLayout.LayoutParams btParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
         btParams.setMargins(dp(24), dp(12), dp(24), 0);
@@ -640,6 +710,8 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
         }
         if (bluetooth == null) bluetooth = new BluetoothRemote(this, this);
         bluetooth.start(address);
+        ui.removeCallbacks(bluetoothRetry);
+        ui.postDelayed(bluetoothRetry, BLUETOOTH_RETRY_MS);
         if (chooseTv) ui.postDelayed(this::showBluetoothTvs, 600);
     }
 
@@ -713,11 +785,13 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
     public void onBluetoothConnected(String name, String address) {
         prefs.edit().putBoolean("useBluetooth", true).putString("btAddress", address).apply();
         setStatus("Connected by Bluetooth to " + name);
+        setBtLink("connected");
     }
 
     @Override
     public void onBluetoothDisconnected() {
-        setStatus("Bluetooth disconnected. Tap “TV” to reconnect.");
+        setStatus("Bluetooth dropped. Reconnecting…");
+        setBtLink("reconnecting…");
     }
 
     private static int rank(Candidate c) {
@@ -856,6 +930,9 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
         tv.setOnClickListener(v -> showTvPicker());
         header.addView(tv, new LinearLayout.LayoutParams(dp(72), dp(44)));
         root.addView(header);
+        links = label("");
+        root.addView(links);
+        showLinks();
 
         root.addView(gap(16));
         LinearLayout top = row();

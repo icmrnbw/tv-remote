@@ -8,10 +8,14 @@ Wi‑Fi. It works with two kinds of TV:
   on **Virtual Remote** in the TV's settings for these.
 - **Android TV / Google TV**, using the same protocol as Google's TV remote.
 
-For TVs with Bluetooth, **Connect by Bluetooth instead** (in the TV list) makes
-the phone a Bluetooth keyboard and media remote: pair the TV with the phone
-from the TV's Bluetooth settings, and every button is sent as a standard
-Bluetooth remote key (Android 9+).
+For TVs with Bluetooth, **Add Bluetooth** (in the TV list, and offered
+automatically when Wi‑Fi alone can't do every button) makes the phone a
+Bluetooth keyboard and media remote: pair the TV with the phone from the TV's
+Bluetooth settings once (Android 9+). After that the app keeps Wi‑Fi and
+Bluetooth connected together while it's open, reconnects Bluetooth by itself if
+it drops, and sends each button over whichever link can do it: buttons and
+typing over Bluetooth, YouTube/Netflix over Wi‑Fi. The line under the status
+shows both links.
 
 Other Linux smart TVs that only offer YouTube/Netflix casting (DIAL) and a
 media renderer (DLNA) get a limited remote: volume and mute, opening YouTube

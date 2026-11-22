@@ -120,9 +120,14 @@ final class BluetoothRemote {
     };
 
     void connect(String address) {
+        connect(address, false);
+    }
+
+    /** Quiet connects are the background retries: they don't touch the status line. */
+    void connect(String address, boolean quiet) {
         pendingAddress = address;
         if (hid == null || !registered) return;
-        listener.onBluetoothStatus("Connecting by Bluetooth…");
+        if (!quiet) listener.onBluetoothStatus("Connecting by Bluetooth…");
         if (!hid.connect(adapter.getRemoteDevice(address))) {
             listener.onBluetoothStatus("Couldn't start a Bluetooth connection to the TV.");
         }
