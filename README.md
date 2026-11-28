@@ -8,10 +8,14 @@ Wi‑Fi. It works with two kinds of TV:
   on **Virtual Remote** in the TV's settings for these.
 - **Android TV / Google TV**, using the same protocol as Google's TV remote.
 
-For TVs with Bluetooth, **Connect by Bluetooth instead** (in the TV list) makes
-the phone a Bluetooth keyboard and media remote: pair the TV with the phone
-from the TV's Bluetooth settings, and every button is sent as a standard
-Bluetooth remote key (Android 9+).
+For TVs with Bluetooth, **Add Bluetooth** (in the TV list, and offered
+automatically when Wi‑Fi alone can't do every button) makes the phone a
+Bluetooth keyboard and media remote: pair the TV with the phone from the TV's
+Bluetooth settings once (Android 9+). After that the app keeps Wi‑Fi and
+Bluetooth connected together while it's open, reconnects Bluetooth by itself if
+it drops, and sends each button over whichever link can do it: buttons and
+typing over Bluetooth, YouTube/Netflix over Wi‑Fi. The line under the status
+shows both links.
 
 Other Linux smart TVs that only offer YouTube/Netflix casting (DIAL) and a
 media renderer (DLNA) get a limited remote: volume and mute, opening YouTube
@@ -37,6 +41,26 @@ Settings → System → More, or Network) for **Virtual Remote** and turn it on.
 The remote has power, input, mute, settings, the arrow pad with OK, back, home,
 menu, volume and channel (hold to repeat), play/pause, rewind/fast forward, a
 number pad, and shortcuts to YouTube, Netflix, Prime Video and Disney+.
+
+### TV info
+
+The **ⓘ** button next to **TV** shows what the TV reports about itself over
+Wi‑Fi (name, maker, model, firmware, system), with a Copy button, plus how
+to check by hand whether it has Bluetooth. TVs don't report Bluetooth over
+Wi‑Fi, so the manual check is the reliable one.
+
+### Voice typing
+
+Open a search box on the TV (for example in YouTube), tap **🎤 Speak** and say
+what you're looking for. The phone's speech recognition turns it into text and
+the app types it on the TV. **⌨ Type** does the same with the phone keyboard.
+
+- Android TV / Google TV: the text goes straight into the focused text field
+  (like Google's TV remote app does); if the TV hasn't reported one, the app
+  presses the keys one by one.
+- Bluetooth mode: the phone types it as a Bluetooth keyboard (US layout, so
+  English letters, digits and symbols only).
+- Vestel and DIAL/DLNA-only TVs have no way to receive text over Wi‑Fi.
 
 ## How it works
 
