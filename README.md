@@ -42,6 +42,13 @@ The remote has power, input, mute, settings, the arrow pad with OK, back, home,
 menu, volume and channel (hold to repeat), play/pause, rewind/fast forward, a
 number pad, and shortcuts to YouTube, Netflix, Prime Video and Disney+.
 
+### TV info
+
+The **ⓘ** button next to **TV** shows what the TV reports about itself over
+Wi‑Fi (name, maker, model, firmware, system), with a Copy button, plus how
+to check by hand whether it has Bluetooth. TVs don't report Bluetooth over
+Wi‑Fi, so the manual check is the reliable one.
+
 ### Voice typing
 
 Open a search box on the TV (for example in YouTube), tap **🎤 Speak** and say

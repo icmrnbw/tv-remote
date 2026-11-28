@@ -51,6 +51,7 @@ import io.github.icmrnbw.tvremote.protocol.DlnaClient;
 import io.github.icmrnbw.tvremote.protocol.NetworkScanner;
 import io.github.icmrnbw.tvremote.protocol.PairingSession;
 import io.github.icmrnbw.tvremote.protocol.RemoteClient;
+import io.github.icmrnbw.tvremote.protocol.TvInfo;
 import io.github.icmrnbw.tvremote.protocol.VestelClient;
 
 public class MainActivity extends Activity implements RemoteClient.Listener, BluetoothRemote.Listener {
@@ -842,6 +843,55 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
         }, "tv-inspect").start();
     }
 
+    /** What the TV says about itself over Wi‑Fi, plus how to check Bluetooth by hand. */
+    private void showTvInfo() {
+        String host = prefs.getString("host", null);
+        if (host == null) {
+            setStatus("Connect to the TV over Wi‑Fi first: tap “TV”.");
+            return;
+        }
+        TextView text = new TextView(this);
+        text.setPadding(dp(24), dp(16), dp(24), dp(16));
+        text.setTextIsSelectable(true);
+        text.setText("Asking the TV at " + host + " about itself…");
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(text);
+        String[] result = new String[1];
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("TV info")
+                .setView(scroll)
+                .setPositiveButton("Copy", null)
+                .setNegativeButton("Close", null)
+                .show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (result[0] == null) return;
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(ClipData.newPlainText("TV info", result[0]));
+            ((Button) v).setText("Copied");
+        });
+        WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        WifiManager.MulticastLock lock = wifi == null ? null : wifi.createMulticastLock("tv-info");
+        if (lock != null) lock.acquire();
+        new Thread(() -> {
+            String report;
+            try {
+                report = TvInfo.read(host);
+            } finally {
+                if (lock != null && lock.isHeld()) lock.release();
+            }
+            String full = report + "\nHow to check Bluetooth yourself:\n"
+                    + "1. On the TV, open Settings and look for “Bluetooth” (often under Сеть/Network, "
+                    + "Система/System, or remote & accessories).\n"
+                    + "2. Or in this app tap “TV” → “Add Bluetooth” → “Pair a new TV”, then search for "
+                    + "devices on the TV. If the TV finds this phone, it has Bluetooth.\n"
+                    + "3. The model on the sticker on the TV's back can be looked up on rosso.uz.";
+            ui.post(() -> {
+                result[0] = full;
+                text.setText(full);
+            });
+        }, "tv-info").start();
+    }
+
     private interface Found {
         void onFound(NsdServiceInfo service);
     }
@@ -926,6 +976,11 @@ public class MainActivity extends Activity implements RemoteClient.Listener, Blu
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         status.setText("Starting…");
         header.addView(status, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button info = pill("ⓘ", BUTTON);
+        info.setOnClickListener(v -> showTvInfo());
+        LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(dp(44), dp(44));
+        infoParams.setMargins(0, 0, dp(8), 0);
+        header.addView(info, infoParams);
         Button tv = pill("TV", BUTTON);
         tv.setOnClickListener(v -> showTvPicker());
         header.addView(tv, new LinearLayout.LayoutParams(dp(72), dp(44)));
